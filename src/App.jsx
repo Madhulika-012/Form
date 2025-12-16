@@ -17,7 +17,7 @@ export default function App() {
       const msg = event.data;
 
       if (
-        msg?.type === "ui_create_form" &&
+        msg?.type === "ui_component_render" &&
         msg?.source === "agentos" &&
         msg?.body?.schema
       ) {
