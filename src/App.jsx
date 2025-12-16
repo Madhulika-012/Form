@@ -11,6 +11,7 @@ import "./App.css";
 export default function App() {
   const [schema, setSchema] = useState(null);
   const [formData, setFormData] = useState({});
+  const [parentTargetOrigin, setParentTargetOrigin] = useState("*");
 
   useEffect(() => {
     const handleMessage = (event) => {
@@ -19,12 +20,16 @@ export default function App() {
       if (
         msg?.type === "ui_component_render" &&
         msg?.source === "agentos" &&
-        msg?.body?.schema
+        msg?.payload?.body?.schema
       ) {
-        setSchema(msg.body.schema);
-        setFormData(msg.body.data || {});
-        console.log("Schema received:", msg.body.schema);
-        console.log("Initial data:", msg.body.data);
+        // 🔐 Capture origin (IMPORTANT)
+        setParentTargetOrigin(event.origin || "*");
+
+        setSchema(msg.payload.body.schema);
+        setFormData(msg.payload.body.data || {});
+
+        console.log("Schema received:", msg.payload.body.schema);
+        console.log("Initial data:", msg.payload.body.data);
       }
     };
 
@@ -46,43 +51,22 @@ export default function App() {
 
   const isInvalid = fields.some((f) => {
     if (!f.required) return false;
-    
     const value = formData[f.name];
-    
-    // Check for undefined or empty string
-    if (value === undefined || value === "") return true;
-    
-    // Check for empty arrays
-    if (Array.isArray(value)) {
-      if (value.length === 0) return true;
-      // Check if array contains valid entries (for object arrays, ensure they have required properties)
-      if (f.type === "array" && value.some(item => !item || (typeof item === "object" && !item.id))) {
-        return true;
-      }
-    }
-    
-    // Check for null values
-    if (value === null) return true;
-    
+    if (value === undefined || value === "" || value === null) return true;
+    if (Array.isArray(value) && value.length === 0) return true;
     return false;
   });
 
   const handleSubmit = () => {
-    const payload = {
-      body: {
-        data: formData
-      }
-    };
-
-    console.log("Submitting payload:", payload);
-
     window.parent.postMessage(
       {
         type: "ui_component_user_message",
-        message: "Create contract",
-        llmMessage: JSON.stringify(payload)
+        message: "Contract information captured",
+        llmMessage: JSON.stringify({
+          contract_metadata: formData
+        })
       },
-      "*"
+      parentTargetOrigin
     );
   };
 
